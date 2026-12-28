@@ -17,7 +17,7 @@ router.route("/").post(validationEmployee, createEmployee).get(getAllEmployees);
 router
   .route("/:id")
   .get(validationId, getSingleEmployee)
-  .patch(validationEmployee, updateEmployee)
+  .patch(validationId, validationEmployee, updateEmployee)
   .delete(validationId, deleteEmployee);
 
 export default router;

@@ -1,9 +1,29 @@
 import { StatusCodes } from "http-status-codes";
 import Employee from "../models/Employee.js";
+import { NotFoundError } from "../errors/customeError.js";
+
+// Only these fields may come from the client: createdBy (the owner) never does.
+const employeeFields = ({ name, email, salary, category, adress }) => ({
+  name,
+  email,
+  salary,
+  category,
+  adress,
+});
+
+// Every lookup by id also filters on the owner. Someone else's employee gives the
+// same 404 as a missing one, so ids cannot be probed.
+const ownedBy = (req) => ({ _id: req.params.id, createdBy: req.user.userId });
+
+const assertFound = (employee) => {
+  if (!employee) throw new NotFoundError("employee not found");
+};
 
 export const createEmployee = async (req, res) => {
-   req.body.createdBy = req.user.userId
-  const employee = await Employee.create(req.body);
+  const employee = await Employee.create({
+    ...employeeFields(req.body),
+    createdBy: req.user.userId,
+  });
   res.status(StatusCodes.CREATED).json({ employee });
 };
 
@@ -37,22 +57,23 @@ const skip = (page - 1) * limit
 };
 
 export const getSingleEmployee = async (req, res) => {
-  const { id } = req.params;
-  const employee = await Employee.findOne({ _id: id });
+  const employee = await Employee.findOne(ownedBy(req));
+  assertFound(employee);
   res.status(StatusCodes.OK).json({ employee });
 };
 
 export const updateEmployee = async (req, res) => {
-  const { id } = req.params;
-  const employee = await Employee.findOneAndUpdate({ _id: id }, req.body, {
-    new: true,
-    runValidators: true,
-  });
+  const employee = await Employee.findOneAndUpdate(
+    ownedBy(req),
+    employeeFields(req.body),
+    { new: true, runValidators: true }
+  );
+  assertFound(employee);
   res.status(StatusCodes.OK).json({ employee });
 };
 
 export const deleteEmployee = async (req, res) => {
-  const { id } = req.params;
-  const employee = await Employee.findOneAndDelete({ _id: id });
+  const employee = await Employee.findOneAndDelete(ownedBy(req));
+  assertFound(employee);
   res.status(StatusCodes.OK).json({ msg: "employee removed" });
 };
